@@ -1,3 +1,4 @@
+import { settingsSkin, useTabOrder } from "./settings.js";
 import { visit } from "./queue.js";
 import { chooseNotice, release } from "./notes.js";
 import { registry } from "./registry.js";
@@ -252,9 +253,9 @@ export function createPluginUpdates({
         {settings && (
           <>
             <strong>
-              {l.version} · v{s.version}
+              {l.version} <span className="build">v{s.version}</span>
             </strong>
-            <div style={{ ...line, flexBasis: "100%", gap: "8px 22px" }}>
+            <div className="choices">
               <label style={{ ...line, gap: 6 }}>
                 <input
                   type="checkbox"
@@ -286,9 +287,6 @@ export function createPluginUpdates({
                 </small>
               )}
             </div>
-            <div
-              style={{ flexBasis: "100%", borderTop: "1px solid #8e99ac30" }}
-            />
           </>
         )}
         {!settings && <Mark kind={kind} />}
@@ -449,11 +447,13 @@ export function createPluginUpdates({
   function Preferences({ Account, t }) {
     useAnalysisView();
     const display = useDisplay({ uiLang: t.lang }, name + "/settings");
+    const root = useTabOrder();
     return (
-      <>
+      <div ref={root} data-sdk-settings={name} lang={display.lang}>
+        <style>{settingsSkin}</style>
         <Account t={display} />
         <Version t={display} settings />
-      </>
+      </div>
     );
   }
 

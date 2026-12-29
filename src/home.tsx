@@ -166,9 +166,9 @@ function Center({ hub, hostLanguage }) {
       const r = button.getBoundingClientRect();
       const side = innerWidth - r.right + 188 >= 326 && r.right > 640;
       el.style.width = side
-        ? Math.min(380, innerWidth - r.right + 188) + "px"
+        ? Math.min(390, innerWidth - r.right + 188) + "px"
         : "min(400px,calc(100vw - 24px))";
-      el.classList.toggle("compact", !side || r.top < 415);
+      el.classList.toggle("compact", r.top - (side ? 9 : 79) < 309);
       const w = el.offsetWidth;
       el.style.left =
         Math.max(
@@ -232,8 +232,9 @@ function Center({ hub, hostLanguage }) {
         : retry.length
           ? l.check
           : l.ok;
+  const single = count === 1;
   const duplicate = new Set<string>();
-  const display = items.map((r) => {
+  const badge = (r) => {
     const status = r.complete
       ? installed
       : r.fresh
@@ -249,6 +250,14 @@ function Center({ hub, hostLanguage }) {
                 : r.level === "feature"
                   ? l.feature
                   : l.available;
+    return (
+      <i data-tone={r.fresh || r.complete ? "done" : r.level}>
+        {(r.complete || r.fresh) && ok}
+        {status}
+      </i>
+    );
+  };
+  const display = items.map((r) => {
     const summary = r.note || fallback;
     const shared =
       items.filter((i) => (i.note || fallback) === summary).length > 1;
@@ -256,15 +265,14 @@ function Center({ hub, hostLanguage }) {
     if (omit) duplicate.add(summary);
     return (
       <div key={r.id} className="item" data-sdk-package={r.name}>
-        <img src={r.icon} alt="" />
+        {!single && <img src={r.icon} alt="" />}
         <div style={{ flex: 1 }}>
-          <div className="row">
-            <b>{r.label}</b>
-            <i>
-              {(r.complete || r.fresh) && ok}
-              {status}
-            </i>
-          </div>
+          {!single && (
+            <div className="row">
+              <b>{r.label}</b>
+              {badge(r)}
+            </div>
+          )}
           {!omit && <small>{summary}</small>}
           {details && (
             <div className="expanded">
@@ -309,10 +317,13 @@ function Center({ hub, hostLanguage }) {
           ref={panel}
           popover="manual"
           className="dsh-sdk-notice panel"
+          data-single={single}
           role="dialog"
           aria-label={title}
           onMouseEnter={() => pause(true)}
-          onMouseLeave={() => pause(false)}
+          onMouseLeave={() =>
+            pause(!!panel.current?.contains(document.activeElement))
+          }
           onFocus={() => pause(true)}
           onBlur={(e) => {
             if (!e.currentTarget.contains(e.relatedTarget as Node))
@@ -320,25 +331,41 @@ function Center({ hub, hostLanguage }) {
           }}
         >
           <div className="top">
-            <strong>{title}</strong>
-            <select
-              aria-label={language}
-              value={choice}
-              onChange={(e) => {
-                const v = e.target.value;
-                select(v);
-                try {
-                  localStorage.setItem(choiceKey, v);
-                } catch {}
-              }}
+            {single ? <img src={items[0].icon} alt="" /> : stars}
+            {single ? (
+              <div className="identity">
+                <strong>{items[0].label}</strong>
+                <div className="row">{badge(items[0])}</div>
+              </div>
+            ) : (
+              <strong>{title}</strong>
+            )}
+            <label
+              className="translate"
+              title={language + " · " + (choice ? locales[lang] : auto)}
             >
-              <option value="">{auto}</option>
-              {Object.entries(locales).map(([k, n]) => (
-                <option key={k} value={k}>
-                  {n}
-                </option>
-              ))}
-            </select>
+              {icon(
+                "M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M2 12h20M12 2c-6 5-6 15 0 20 6-5 6-15 0-20",
+              )}
+              <select
+                aria-label={language}
+                value={choice}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  select(v);
+                  try {
+                    localStorage.setItem(choiceKey, v);
+                  } catch {}
+                }}
+              >
+                <option value="">{auto}</option>
+                {Object.entries(locales).map(([k, n]) => (
+                  <option key={k} value={k}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </label>
             <button type="button" aria-label={close} onClick={hide}>
               {icon("M6 6l12 12M18 6 6 18")}
             </button>
