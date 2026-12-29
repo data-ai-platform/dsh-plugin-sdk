@@ -1,0 +1,26 @@
+{
+  "name": "@data-ai-platform/dsh-plugin-sdk",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "description": "Build-time modules for DSH desktop plugins. Includes the Market updater and a shared new-session notification surface.",
+  "exports": {
+    "./host": "./src/maintenance.js",
+    "./client": "./src/client.tsx",
+    "./i18n": "./src/ui-locale.js",
+    "./queue": "./src/queue.js",
+    "./updates": "./src/updates.js",
+    "./notes": "./src/notes.js",
+    "./labels": "./src/update-labels.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "test": "node --test test/*.mjs"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  }
+}
