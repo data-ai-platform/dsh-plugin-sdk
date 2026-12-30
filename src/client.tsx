@@ -474,3 +474,5 @@ export function createPluginUpdates({
     Preferences,
   };
 }
+
+export { locale as updateLocale };

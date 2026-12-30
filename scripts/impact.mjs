@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, posix } from "node:path";
 
 // Conservative reachability for our static ESM bundles. Unknown dependencies
@@ -24,14 +24,25 @@ export function impact(sdk, dir, paths) {
       visit(posix.join(posix.dirname(file), ref));
   }
   try {
-    for (const f of readdirSync(join(dir, "src"), { recursive: true })) {
+    const entries = ["index.js", "client.js"].filter((f) =>
+      existsSync(join(dir, f)),
+    );
+    if (existsSync(join(dir, "src")))
+      entries.push(
+        ...readdirSync(join(dir, "src"), { recursive: true }).map((f) =>
+          join("src", f),
+        ),
+      );
+    for (const f of entries) {
       if (!/\.[jt]sx?$/.test(f)) continue;
-      const src = readFileSync(join(dir, "src", f), "utf8");
+      const src = readFileSync(join(dir, f), "utf8");
       for (const [, entry] of src.matchAll(
         /["']@data-ai-platform\/dsh-plugin-sdk\/([^"']+)["']/g,
       )) {
         result.add(entry);
-        visit(exports["./" + entry]);
+        const target = exports["./" + entry];
+        if (target?.types) seen.add(posix.normalize(target.types));
+        visit(target?.default ?? target);
       }
     }
     if (!result.size) return { review: true, reason: "no static entry" };

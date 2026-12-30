@@ -13,12 +13,11 @@ import assert from "node:assert/strict";
 const sdk = fileURLToPath(new URL("../", import.meta.url));
 const key = "@data-ai-platform/dsh-plugin-sdk";
 const [mode = "status", target = "all", sha] = process.argv.slice(2);
-const plugins = [
-  "us-stock-analysis",
-  "crypto-analysis",
-  "global-llm-usage-ranking",
-  "video-generator",
-];
+import { fleet } from "./fleet-config.mjs";
+const inventory = mode === "status" || mode === "plan";
+const plugins = Object.keys(fleet).filter(
+  (id) => inventory || fleet[id].enabled,
+);
 assert.ok(
   [
     "plan",
@@ -86,12 +85,19 @@ const ref = local
 if (mode === "pr")
   assert.equal(gh(sdk, "api", "user", "--jq", ".login"), "answerzhong");
 for (const slug of target === "all" ? plugins : [target]) {
-  const name = "dsh-ai-" + slug,
+  const { name, build, entries, enabled } = fleet[slug],
     dir = join(root, name);
   const pkg = json(join(dir, "package.json"));
   assert.equal(pkg.name, name);
-  const pin = pkg.devDependencies[key];
-  console.log(name, pkg.version, pin || "unlinked");
+  const pin = pkg.devDependencies?.[key];
+  console.log(name, pkg.version, build, pin || "unlinked");
+  if (!enabled) {
+    console.log(
+      "Adapter pending",
+      entries.map((f) => [f, existsSync(join(dir, f))]),
+    );
+    continue;
+  }
   if (mode === "status") continue;
   if (mode === "plan" || mode === "pr") {
     const previous = pin?.match(/\/([a-f0-9]{40})$/)?.[1] || "HEAD";
@@ -218,6 +224,13 @@ for (const slug of target === "all" ? plugins : [target]) {
   }
   if (mode === "pr") {
     run(dir, "npm", "run", "candidate");
+    // Report repositories ship their tracked bundles for direct GitHub installs.
+    if (build === "tsdown")
+      paths.push(
+        ...git(dir, "ls-files", "--", "lib/client.js", "lib/index.js")
+          .split("\n")
+          .filter(Boolean),
+      );
     git(dir, "add", "--", ...paths);
     git(dir, "commit", "-m", "Upgrade SDK to " + sha.slice(0, 12));
     git(dir, "push", "origin", "HEAD:refs/heads/" + branch);

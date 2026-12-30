@@ -24,3 +24,16 @@ test("plan follows reexports and excludes unrelated modules", (t) => {
   writeFileSync(consumer, 'import "@data-ai-platform/dsh-plugin-sdk/unknown";');
   assert.equal(impact(sdk, dir, ["src/home.tsx"]).review, true);
 });
+
+test("flat plugin and conditional TypeScript exports are tracked", (t) => {
+  const sdk = fileURLToPath(new URL("../", import.meta.url));
+  const dir = mkdtempSync(join(tmpdir(), "sdk-flat-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(
+    join(dir, "client.js"),
+    'import "@data-ai-platform/dsh-plugin-sdk/client";',
+  );
+  assert.equal(impact(sdk, dir, ["src/client.d.ts"]).review, true);
+  assert.equal(impact(sdk, dir, ["src/home.tsx"]).review, true);
+  assert.equal(impact(sdk, dir, ["src/maintenance.js"]).review, false);
+});

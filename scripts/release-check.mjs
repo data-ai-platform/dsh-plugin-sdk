@@ -18,7 +18,7 @@ const key = "@data-ai-platform/dsh-plugin-sdk",
 const lock = read("package-lock.json").packages;
 assert.equal(lock[""].version, version);
 assert.equal(lock[""].devDependencies[key], pin);
-assert.match(name, /^dsh-ai-[a-z0-9-]+$/);
+assert.match(name, /^dsh-(?:ai-[a-z0-9-]+|semantic-layer)$/);
 assert.match(version, /^\d+\.\d+\.\d+$/);
 const remote =
   /^https:\/\/codeload\.github\.com\/data-ai-platform\/dsh-plugin-sdk\/tar\.gz\/[0-9a-f]{40}$/.test(
@@ -47,9 +47,11 @@ const entry = (f) => exec("tar", "-xOzf", path, "package/" + f);
 const pkg = JSON.parse(entry("package.json"));
 assert.deepEqual(pkg, read("package.json"));
 assert.ok(!pkg.dependencies?.[key]);
+const flat = name === "dsh-semantic-layer";
+const client = flat ? "client.js" : "lib/client.js";
 for (const f of [
-  "lib/index.js",
-  "lib/client.js",
+  flat ? "index.js" : "lib/index.js",
+  client,
   "cordis.patch.yml",
   "locale/en.json",
   "locale/zh.json",
@@ -62,7 +64,7 @@ for (const f of [
   );
 }
 assert.match(
-  entry("lib/client.js").toString(),
+  entry(client).toString(),
   /data-ai-platform\.dsh\.home\.v1/,
 );
 assert.ok(
