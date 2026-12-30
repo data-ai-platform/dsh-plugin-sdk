@@ -231,6 +231,7 @@ for (const slug of target === "all" ? plugins : [target]) {
           .split("\n")
           .filter(Boolean),
       );
+    if (build === "esbuild") paths.push("client.js", "src/update-host.js");
     git(dir, "add", "--", ...paths);
     git(dir, "commit", "-m", "Upgrade SDK to " + sha.slice(0, 12));
     git(dir, "push", "origin", "HEAD:refs/heads/" + branch);

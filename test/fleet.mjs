@@ -23,8 +23,11 @@ function fixture(t) {
     "global-llm-usage-ranking",
     "video-generator",
     "html-report",
+    "data-dashboard",
+    "visual-data-report",
+    "semantic-layer",
   ]) {
-    const name = "dsh-ai-" + target,
+    const name = (target === "semantic-layer" ? "dsh-" : "dsh-ai-") + target,
       dir = join(root, name);
     mkdirSync(join(dir, "scripts"), { recursive: true });
     writeFileSync(
@@ -49,11 +52,11 @@ function fixture(t) {
     log: readFileSync(runs, "utf8").trim(),
   });
 }
-test("verify reports all five even if one fails", (t) => {
+test("verify reports all eight even if one fails", (t) => {
   const { status, log } = fixture(t)("verify", "all");
   assert.equal(status, 1);
-  assert.equal(log.split("\n").length, 5);
-  assert.ok(log.endsWith("html-report --verify"));
+  assert.equal(log.split("\n").length, 8);
+  assert.ok(log.endsWith("semantic-layer --verify"));
 });
 test("publisher needs explicit opt-in and preflight stops at first unsafe version", (t) => {
   const run = fixture(t);
@@ -69,9 +72,11 @@ test("reject arbitrary paths and mutable pins before trying a remote operation",
   assert.notEqual(run("local", "../other").status, 0);
 });
 
-test("unmigrated adapters cannot be synced or released", (t) => {
+test("new adapters resolve their own release checks", (t) => {
   const run = fixture(t);
-  for (const id of ["data-dashboard", "visual-data-report", "semantic-layer"])
-    for (const mode of ["candidate", "local", "preflight"])
-      assert.notEqual(run(mode, id).status, 0);
+  for (const id of ["data-dashboard", "visual-data-report", "semantic-layer"]) {
+    const { status, log } = run("preflight", id);
+    assert.equal(status, 0);
+    assert.ok(log.endsWith(id + " --publish"));
+  }
 });

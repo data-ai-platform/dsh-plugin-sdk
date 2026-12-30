@@ -6,9 +6,12 @@ const active = [
   "global-llm-usage-ranking",
   "video-generator",
   "html-report",
+  "data-dashboard",
+  "visual-data-report",
+  "semantic-layer",
 ];
 export const fleet = Object.fromEntries(
-  [...active, "visual-data-report", "data-dashboard", "semantic-layer"].map(
+  active.map(
     (slug) => {
       const flat = slug === "semantic-layer";
       const report = [
@@ -22,11 +25,11 @@ export const fleet = Object.fromEntries(
           name: (flat ? "dsh-" : "dsh-ai-") + slug,
           enabled: active.includes(slug),
           entries: flat
-            ? ["index.js", "client.js"]
+            ? ["src/index.js", "scripts/client-source.js", "scripts/build.mjs"]
             : report
               ? ["src/index.ts", "src/client/index.tsx"]
               : ["src/index.ts", "src/client.tsx"],
-          build: flat ? "native" : report ? "tsdown" : "candidate",
+          build: flat ? "esbuild" : report ? "tsdown" : "candidate",
         },
       ];
     },

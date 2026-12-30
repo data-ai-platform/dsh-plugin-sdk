@@ -51,6 +51,7 @@ const flat = name === "dsh-semantic-layer";
 const client = flat ? "client.js" : "lib/client.js";
 for (const f of [
   flat ? "index.js" : "lib/index.js",
+  ...(flat ? ["src/index.js", "src/update-host.js"] : []),
   client,
   "cordis.patch.yml",
   "locale/en.json",

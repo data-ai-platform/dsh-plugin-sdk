@@ -24,7 +24,7 @@ export function impact(sdk, dir, paths) {
       visit(posix.join(posix.dirname(file), ref));
   }
   try {
-    const entries = ["index.js", "client.js"].filter((f) =>
+    const entries = ["index.js", "client.js", "scripts/build.mjs"].filter((f) =>
       existsSync(join(dir, f)),
     );
     if (existsSync(join(dir, "src")))
@@ -34,7 +34,7 @@ export function impact(sdk, dir, paths) {
         ),
       );
     for (const f of entries) {
-      if (!/\.[jt]sx?$/.test(f)) continue;
+      if (!/\.m?[jt]sx?$/.test(f)) continue;
       const src = readFileSync(join(dir, f), "utf8");
       for (const [, entry] of src.matchAll(
         /["']@data-ai-platform\/dsh-plugin-sdk\/([^"']+)["']/g,
@@ -55,7 +55,7 @@ export function impact(sdk, dir, paths) {
       f === "package.json" ||
       f.startsWith(".github/") ||
       f.startsWith("scripts/") ||
-      (f.startsWith("src/") && !/\.[jt]sx?$|\.json$/.test(f)),
+      (f.startsWith("src/") && !/\.m?[jt]sx?$|\.json$/.test(f)),
   );
   return { review: affected.length > 0, entries: [...result].sort(), affected };
 }

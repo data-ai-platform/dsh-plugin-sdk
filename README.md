@@ -19,7 +19,7 @@ Run `npm test` on Node 22 or newer. Before shipping consumers, verify individual
 
 ## Local development and releases
 
-Use sibling checkouts of this SDK and the five active consumers. Run the following from the SDK root with Node 24, npm, tar, zip and unzip. Target one of `us-stock-analysis`, `crypto-analysis`, `global-llm-usage-ranking`, `video-generator`, `html-report` or `all`.
+Use sibling checkouts of this SDK and the eight active consumers. Run the following from the SDK root with Node 24, npm, tar, zip and unzip. Target one of `us-stock-analysis`, `crypto-analysis`, `global-llm-usage-ranking`, `video-generator`, `html-report`, `data-dashboard`, `visual-data-report`, `semantic-layer` or `all`.
 
 | Command | Effect |
 | --- | --- |
@@ -45,6 +45,6 @@ Supply a local transport function to createPluginUpdates when the plugin uses a 
 
 ## Report adapters
 
-The inventory also covers `visual-data-report`, `data-dashboard` and `semantic-layer`. These three are read-only until migrated. For a single checkout, select an explicit target. The inventory and plan commands report missing entry files in pending adapters. Changes to the fleet configuration require a test of the release selection.
+Semantic Layer builds the SDK from `scripts/build.mjs` and `scripts/client-source.js`. Keep both generated files (`client.js` and `src/update-host.js`) in sync. For a single checkout, select an explicit target. The inventory and plan commands report missing entry files in pending adapters. Changes to the fleet configuration require a test of the release selection.
 
 The HTML consumer uses tsdown with external DSH modules and React. Run `npm run fleet -- candidate html-report` after syncing the SDK. Its type checks and tests use development dependencies and a temporary test home. Review both tracked lib files when adopting an SDK commit. Local SDK pins fail publishing checks. Never publish the SDK as a DSH plugin.
