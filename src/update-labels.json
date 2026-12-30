@@ -21,14 +21,16 @@
     "cancel": "Cancel",
     "local": "Local install · Manage updates in DSH Market",
     "install": "Install when idle",
-    "idleHint": "Only when no analysis is running. Restart DSH to apply.",
+    "idleHint": "Installs when idle. We’ll let you know if a restart is needed.",
     "history": "Release notes",
     "feature": "What's new",
     "important": "Recommended update",
     "ok": "Got it",
     "hide": "Hide",
     "error": "Enabling automatic installation failed. Try again.",
-    "localIntro": "View release notes and check for updates in plugin settings."
+    "localIntro": "View release notes and check for updates in plugin settings.",
+    "busy": "A task is running. Try again when it finishes.",
+    "waiting": "Market waiting period"
   },
   "zh": {
     "version": "插件版本",
@@ -52,14 +54,16 @@
     "cancel": "取消",
     "local": "本地安装 · 请在 DSH Market 管理更新",
     "install": "空闲时自动安装",
-    "idleHint": "分析期间不会安装，重启 DSH 后生效。",
+    "idleHint": "空闲时安装，需要重启时会提示。",
     "history": "更新记录",
     "feature": "新功能",
     "important": "建议更新",
     "ok": "知道了",
     "hide": "收起",
     "error": "未能保存更新偏好，请重试。",
-    "localIntro": "现在可以在插件设置中查看更新记录、检查新版。"
+    "localIntro": "现在可以在插件设置中查看更新记录、检查新版。",
+    "busy": "任务进行中，请在结束后再更新。",
+    "waiting": "Market 等待期内"
   },
   "zh-Hant": {
     "version": "外掛版本",
@@ -83,14 +87,16 @@
     "cancel": "取消",
     "local": "本機安裝 · 請在 DSH Market 管理更新",
     "install": "閒置時自動安裝",
-    "idleHint": "分析期間不會安裝，重新啟動 DSH 後生效。",
+    "idleHint": "閒置時安裝，需要重新啟動時會提示。",
     "history": "更新記錄",
     "feature": "新功能",
     "important": "建議更新",
     "ok": "知道了",
     "hide": "收合",
     "error": "無法儲存更新偏好，請重試。",
-    "localIntro": "現在可在外掛設定查看更新記錄並檢查新版本。"
+    "localIntro": "現在可在外掛設定查看更新記錄並檢查新版本。",
+    "busy": "工作進行中，請在結束後再更新。",
+    "waiting": "Market 等待期內"
   },
   "ja": {
     "version": "プラグインのバージョン",
@@ -114,14 +120,16 @@
     "cancel": "キャンセル",
     "local": "ローカル版 · 更新は DSH Market で管理",
     "install": "アイドル時に自動インストール",
-    "idleHint": "分析中はインストールしません。DSH の再起動で反映されます。",
+    "idleHint": "アイドル時にインストールし、再起動が必要な場合はお知らせします。",
     "history": "更新履歴",
     "feature": "新機能",
     "important": "更新を推奨",
     "ok": "了解",
     "hide": "閉じる",
     "error": "設定を保存できません。再試行してください。",
-    "localIntro": "プラグイン設定から更新履歴と新しいバージョンを確認できます。"
+    "localIntro": "プラグイン設定から更新履歴と新しいバージョンを確認できます。",
+    "busy": "タスクの完了後に更新してください。",
+    "waiting": "Market での公開待ち"
   },
   "ko": {
     "version": "플러그인 버전",
@@ -145,14 +153,16 @@
     "cancel": "취소",
     "local": "로컬 설치 · DSH Market에서 업데이트 관리",
     "install": "유휴 시 자동 설치",
-    "idleHint": "분석 중에는 설치하지 않습니다. DSH를 다시 시작하면 적용됩니다.",
+    "idleHint": "유휴 상태에서 설치하고 재시작이 필요하면 알려드립니다.",
     "history": "업데이트 기록",
     "feature": "새 기능",
     "important": "업데이트 권장",
     "ok": "확인",
     "hide": "접기",
     "error": "설정을 저장할 수 없습니다. 다시 시도하세요.",
-    "localIntro": "플러그인 설정에서 업데이트 기록과 새 버전을 확인하세요."
+    "localIntro": "플러그인 설정에서 업데이트 기록과 새 버전을 확인하세요.",
+    "busy": "작업이 끝나면 다시 업데이트하세요.",
+    "waiting": "Market 대기 기간"
   },
   "es": {
     "version": "Versión del complemento",
@@ -176,14 +186,16 @@
     "cancel": "Cancelar",
     "local": "Instalación local · Gestiona las actualizaciones en DSH Market",
     "install": "Instalar en reposo",
-    "idleHint": "Se espera a que termine el análisis. Reinicia DSH para aplicar.",
+    "idleHint": "Se instala en reposo. Te avisaremos si debes reiniciar.",
     "history": "Historial de cambios",
     "feature": "Novedades",
     "important": "Actualización recomendada",
     "ok": "Entendido",
     "hide": "Ocultar",
     "error": "No se guardaron los ajustes. Reintenta.",
-    "localIntro": "Consulta el historial y busca actualizaciones en los ajustes del complemento."
+    "localIntro": "Consulta el historial y busca actualizaciones en los ajustes del complemento.",
+    "busy": "Actualiza cuando termine la tarea.",
+    "waiting": "En espera en Market"
   },
   "fr": {
     "version": "Version du module",
@@ -207,14 +219,16 @@
     "cancel": "Annuler",
     "local": "Installation locale · Gérez les mises à jour dans DSH Market",
     "install": "Installer pendant l’inactivité",
-    "idleHint": "Aucune installation pendant l’analyse. Redémarrez DSH pour appliquer.",
+    "idleHint": "Installation au repos. Un message indique si un redémarrage est nécessaire.",
     "history": "Historique",
     "feature": "Nouveautés",
     "important": "Mise à jour recommandée",
     "ok": "Compris",
     "hide": "Masquer",
     "error": "Échec de l’enregistrement. Réessayez.",
-    "localIntro": "Consultez l’historique et recherchez les mises à jour dans les réglages du module."
+    "localIntro": "Consultez l’historique et recherchez les mises à jour dans les réglages du module.",
+    "busy": "Réessayez une fois la tâche terminée.",
+    "waiting": "En attente sur Market"
   },
   "de": {
     "version": "Plugin-Version",
@@ -238,14 +252,16 @@
     "cancel": "Abbrechen",
     "local": "Lokal installiert · Updates in DSH Market verwalten",
     "install": "Bei Inaktivität installieren",
-    "idleHint": "Keine Installation während der Analyse. DSH danach neu starten.",
+    "idleHint": "Installation im Leerlauf. Bei Bedarf erscheint ein Hinweis zum Neustart.",
     "history": "Versionsverlauf",
     "feature": "Neuigkeiten",
     "important": "Update empfohlen",
     "ok": "Verstanden",
     "hide": "Ausblenden",
     "error": "Speichern fehlgeschlagen. Erneut versuchen.",
-    "localIntro": "Versionsverlauf und Updates findest du in den Plugin-Einstellungen."
+    "localIntro": "Versionsverlauf und Updates findest du in den Plugin-Einstellungen.",
+    "busy": "Nach Abschluss der Aufgabe erneut versuchen.",
+    "waiting": "Market-Wartezeit"
   },
   "pt": {
     "version": "Versão do plugin",
@@ -269,14 +285,16 @@
     "cancel": "Cancelar",
     "local": "Instalação local · Gerencie atualizações no DSH Market",
     "install": "Instalar quando ocioso",
-    "idleHint": "A instalação aguarda o fim da análise. Reinicie o DSH para aplicar.",
+    "idleHint": "Instala quando ocioso. Avisaremos se for preciso reiniciar.",
     "history": "Histórico",
     "feature": "Novidades",
     "important": "Atualização recomendada",
     "ok": "Entendi",
     "hide": "Ocultar",
     "error": "Falha ao salvar. Tente novamente.",
-    "localIntro": "Veja o histórico e procure atualizações nas configurações do plugin."
+    "localIntro": "Veja o histórico e procure atualizações nas configurações do plugin.",
+    "busy": "Atualize após a conclusão da tarefa.",
+    "waiting": "Em espera no Market"
   },
   "ru": {
     "version": "Версия плагина",
@@ -300,14 +318,16 @@
     "cancel": "Отмена",
     "local": "Локальная установка · Обновления в DSH Market",
     "install": "Устанавливать во время простоя",
-    "idleHint": "Во время анализа установка не выполняется. Затем перезапустите DSH.",
+    "idleHint": "Установка во время простоя. Сообщим, если потребуется перезапуск.",
     "history": "История версий",
     "feature": "Что нового",
     "important": "Рекомендуем обновить",
     "ok": "Понятно",
     "hide": "Скрыть",
     "error": "Не удалось сохранить настройки. Повторите попытку.",
-    "localIntro": "История версий и проверка обновлений доступны в настройках плагина."
+    "localIntro": "История версий и проверка обновлений доступны в настройках плагина.",
+    "busy": "Обновите после завершения задачи.",
+    "waiting": "Ожидание в Market"
   },
   "id": {
     "version": "Versi plugin",
@@ -331,14 +351,16 @@
     "cancel": "Batal",
     "local": "Instalasi lokal · Kelola pembaruan di DSH Market",
     "install": "Instal saat tidak aktif",
-    "idleHint": "Tidak ada instalasi selama analisis. Mulai ulang DSH untuk menerapkan.",
+    "idleHint": "Diinstal saat tidak aktif. Anda akan diberi tahu jika perlu memulai ulang.",
     "history": "Riwayat versi",
     "feature": "Fitur baru",
     "important": "Pembaruan disarankan",
     "ok": "Mengerti",
     "hide": "Tutup",
     "error": "Gagal menyimpan. Coba lagi.",
-    "localIntro": "Lihat riwayat dan periksa pembaruan di pengaturan plugin."
+    "localIntro": "Lihat riwayat dan periksa pembaruan di pengaturan plugin.",
+    "busy": "Perbarui setelah tugas selesai.",
+    "waiting": "Menunggu di Market"
   },
   "vi": {
     "version": "Phiên bản tiện ích",
@@ -362,13 +384,15 @@
     "cancel": "Hủy",
     "local": "Cài đặt cục bộ · Quản lý cập nhật trong DSH Market",
     "install": "Cài khi không hoạt động",
-    "idleHint": "Không cài khi đang phân tích. Khởi động lại DSH để áp dụng.",
+    "idleHint": "Cài khi rảnh. Bạn sẽ được báo nếu cần khởi động lại.",
     "history": "Lịch sử cập nhật",
     "feature": "Tính năng mới",
     "important": "Nên cập nhật",
     "ok": "Đã hiểu",
     "hide": "Thu gọn",
     "error": "Không lưu được. Hãy thử lại.",
-    "localIntro": "Xem lịch sử và kiểm tra cập nhật trong cài đặt tiện ích."
+    "localIntro": "Xem lịch sử và kiểm tra cập nhật trong cài đặt tiện ích.",
+    "busy": "Hãy cập nhật khi tác vụ kết thúc.",
+    "waiting": "Đang chờ trên Market"
   }
 }

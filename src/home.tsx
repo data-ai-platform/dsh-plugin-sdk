@@ -13,18 +13,10 @@ import {
   viewed,
   installSelected,
 } from "./registry.js";
-import { locales, supported } from "./ui-locale.js";
+import copy from "./notice.json";
 import messages from "./update-labels.json";
 import labels from "./home.json";
 import skin from "./skin.js";
-const choiceKey = "dsh.sdk.home.lang";
-function preferred() {
-  try {
-    return localStorage.getItem(choiceKey) || "";
-  } catch {
-    return "";
-  }
-}
 function day() {
   return new Date().toLocaleDateString("sv-SE");
 }
@@ -47,19 +39,41 @@ const ok = icon("m4 12 5 5L20 6");
 const stars = icon(
   "M10 3Q11 11 19 12Q11 13 10 21Q9 13 1 12Q9 11 10 3M19 2v6m-3-3h6",
 );
-export function Home({ item, hostLanguage }) {
+const idleSubscribe = () => () => {};
+const emptyInput = () => false;
+export function Home({ item, service, input, useInput, navigation }) {
+  const language = useSyncExternalStore(
+    service?.subscribe ? (fn) => service.subscribe(fn) : idleSubscribe,
+    () => {
+      const snapshot = service?.getSnapshot?.();
+      return typeof snapshot === "string"
+        ? snapshot
+        : (snapshot?.active ??
+            service?.getLocale?.() ??
+            document.documentElement.lang);
+    },
+  );
   const hub = registry();
   useSyncExternalStore(hub.subscribe, hub.snapshot, hub.snapshot);
   useEffect(() => {
     void item.market.enter();
   }, [item]);
   if (hub.members.values().next().value?.market !== item.market) return null;
-  return <Center hub={hub} hostLanguage={hostLanguage} />;
+  return (
+    <Center
+      hub={hub}
+      hostLanguage={language}
+      navigation={navigation}
+      input={input}
+      useInput={useInput ?? emptyInput}
+    />
+  );
 }
-function Center({ hub, hostLanguage }) {
-  const [choice, select] = useState(preferred),
-    [open, setOpen] = useState(false),
-    [details, expand] = useState(false);
+function Center({ hub, hostLanguage, navigation, input, useInput }) {
+  const empty = useInput((s) => s.draft === "" && !s.attachmentIds?.length);
+  const [open, setOpen] = useState(false),
+    [expanded, expand] = useState("");
+  const details = expanded === "*";
   const [paused, pause] = useState(false),
     [busy, setBusy] = useState(false);
   const [now, clock] = useState(() => Date.now());
@@ -67,20 +81,11 @@ function Center({ hub, hostLanguage }) {
     panel = useRef<HTMLDivElement>(null),
     typing = useRef(false),
     handled = useRef(false);
-  const lang = supported(choice) ? choice : locale(hostLanguage);
+  const lang = locale(hostLanguage);
   const l = messages[lang],
-    [
-      title,
-      all,
-      installed,
-      restart,
-      more,
-      language,
-      close,
-      updated,
-      fallback,
-      auto,
-    ] = labels[lang];
+    [title, all, installed, restart, more, , close, updated, fallback] =
+      labels[lang];
+  const [view, tryNow, common] = copy[lang];
   const items = rows(hub, lang, now),
     count = items.length;
   const key = items.map((r) => r.id + r.phase + r.level).join(",");
@@ -91,7 +96,7 @@ function Center({ hub, hostLanguage }) {
   const hide = () => {
     handled.current = true;
     setOpen(false);
-    expand(false);
+    expand("");
     pause(false);
   };
   useEffect(() => {
@@ -154,21 +159,24 @@ function Center({ hub, hostLanguage }) {
     return () => clearTimeout(id);
   }, [key, open]);
   useEffect(() => {
-    if (!open || paused || progress || details) return;
+    if (!open || paused || progress || expanded) return;
     const id = setTimeout(hide, 8000);
     return () => clearTimeout(id);
-  }, [open, paused, progress, details, key]);
+  }, [open, paused, progress, expanded, key]);
   useLayoutEffect(() => {
     const el = panel.current,
       button = anchor.current;
     if (!el || !button || !open) return;
     function place() {
       const r = button.getBoundingClientRect();
-      const side = innerWidth - r.right + 188 >= 326 && r.right > 640;
+      const side = innerWidth - r.right + 188 >= 346 && r.right > 640;
       el.style.width = side
-        ? Math.min(390, innerWidth - r.right + 188) + "px"
-        : "min(400px,calc(100vw - 24px))";
-      el.classList.toggle("compact", r.top - (side ? 9 : 79) < 309);
+        ? Math.min(count === 1 ? 340 : 384, innerWidth - r.right + 188) + "px"
+        : "min(376px,calc(100vw - 24px))";
+      el.classList.toggle(
+        "compact",
+        count >= 4 || r.top - (side ? 9 : 79) < 309,
+      );
       const w = el.offsetWidth;
       el.style.left =
         Math.max(
@@ -178,9 +186,9 @@ function Center({ hub, hostLanguage }) {
             side ? Math.max(r.right - w, r.right - 205) : r.right - w,
           ),
         ) + "px";
-      const gap = side || r.top < 270 ? 9 : 79;
+      const gap = side || r.top < 340 ? 10 : 64;
       el.style.bottom = innerHeight - r.top + gap + "px";
-      el.style.maxHeight = Math.max(100, r.top - gap - 34) + "px";
+      el.style.maxHeight = Math.max(100, r.top - gap - 14) + "px";
     }
     el.showPopover?.();
     place();
@@ -192,7 +200,16 @@ function Center({ hub, hostLanguage }) {
       window.removeEventListener("resize", place);
       el.hidePopover?.();
     };
-  }, [open, !!count]);
+  }, [open, count]);
+  useLayoutEffect(() => {
+    const list = panel.current?.querySelector(".list");
+    if (!open || !list) return;
+    if (!expanded || expanded === "*") list.scrollTop = 0;
+    else
+      list
+        .querySelector(".identity[aria-expanded=true]")
+        ?.parentElement?.scrollIntoView({ block: "nearest" });
+  }, [expanded, open]);
   if (!count) return null;
   async function act() {
     if (progress) {
@@ -233,61 +250,112 @@ function Center({ hub, hostLanguage }) {
           ? l.check
           : l.ok;
   const single = count === 1;
-  const duplicate = new Set<string>();
-  const badge = (r) => {
-    const status = r.complete
-      ? installed
-      : r.fresh
-        ? updated
+  const blocked = items.some(
+    (r) => r.phase === "available" && r.market.get().blocked,
+  );
+  const groups = new Map<string, string[]>();
+  for (const r of items) {
+    const text = r.note || fallback;
+    const group = groups.get(text) ?? [];
+    group.push(r.label);
+    groups.set(text, group);
+  }
+  const link = (r) =>
+    navigation?.openBundle && (
+      <button
+        type="button"
+        className="go"
+        onClick={() => {
+          navigation.openBundle(r.name);
+          hide();
+        }}
+      >
+        {view} ↗
+      </button>
+    );
+  const display = items.map((r) => {
+    const text = r.note || fallback,
+      shared = details && groups.get(text).length > 1;
+    const shown = (details && !shared) || expanded === r.id;
+    const done = r.fresh || r.complete;
+    const status = r.fresh
+      ? updated
+      : r.complete
+        ? installed
         : r.phase === "updating"
           ? l.updating + (r.percent == null ? "" : " " + r.percent + "%")
           : r.phase === "failed"
             ? l.failed
             : r.phase === "unknown"
               ? l.unknown
-              : r.level === "important"
-                ? l.important
-                : r.level === "feature"
-                  ? l.feature
-                  : l.available;
-    return (
-      <i data-tone={r.fresh || r.complete ? "done" : r.level}>
-        {(r.complete || r.fresh) && ok}
-        {status}
-      </i>
+              : l.available;
+    const identity = (
+      <>
+        <img src={r.icon} alt="" />
+        <b>{r.label}</b>
+        <span className="ver">v{r.version}</span>
+        <span
+          className="badge"
+          data-phase={r.phase}
+          title={status}
+          aria-label={status}
+        >
+          {done ? ok : null}
+          {!done || single ? status : null}
+        </span>
+      </>
     );
-  };
-  const display = items.map((r) => {
-    const summary = r.note || fallback;
-    const shared =
-      items.filter((i) => (i.note || fallback) === summary).length > 1;
-    const omit = !details && shared;
-    if (omit) duplicate.add(summary);
     return (
       <div key={r.id} className="item" data-sdk-package={r.name}>
-        {!single && <img src={r.icon} alt="" />}
-        <div style={{ flex: 1 }}>
-          {!single && (
-            <div className="row">
-              <b>{r.label}</b>
-              {badge(r)}
-            </div>
-          )}
-          {!omit && <small>{summary}</small>}
-          {details && (
-            <div className="expanded">
-              {l.version} · v{r.version}
-              {r.phase === "available" && r.market.get().install
-                ? " · " + l.install
-                : ""}
-            </div>
-          )}
-          {r.phase === "updating" && r.percent != null && (
-            <div className="progress">
-              <span style={{ width: r.percent + "%" }} />
-            </div>
-          )}
-        </div>
+        {single ? (
+          <button
+            className="identity"
+            type="button"
+            aria-expanded={details}
+            onClick={() => expand(details ? "" : "*")}
+          >
+            {identity}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="identity"
+            aria-expanded={shown}
+            onClick={() => expand(shown && !details ? "" : r.id)}
+          >
+            {identity}
+            {icon(shown ? "m6 15 6-6 6 6" : "m9 6 6 6-6 6")}
+          </button>
+        )}
+        {r.phase === "updating" && r.percent != null && (
+          <progress max="100" value={r.percent} />
+        )}
+        {(shown || (r.level === "important" && !shared)) && (
+          <div className="detail">
+            {!shared && <div>{text}</div>}
+            {shown && r.phase === "available" && r.market.get().install && (
+              <div>{l.install}</div>
+            )}
+            {shown && link(r)}
+            {r.example &&
+              empty &&
+              input?.captureInsertion &&
+              input?.insertText && (
+                <button
+                  className="go"
+                  type="button"
+                  onClick={() => {
+                    if (input.insertText(r.example, input.captureInsertion())) {
+                      hide();
+                      void r.market.introduced();
+                    }
+                  }}
+                >
+                  {tryNow} →
+                </button>
+              )}
+          </div>
+        )}
       </div>
     );
   });
@@ -317,6 +385,7 @@ function Center({ hub, hostLanguage }) {
           ref={panel}
           popover="manual"
           className="dsh-sdk-notice panel"
+          lang={lang}
           data-single={single}
           role="dialog"
           aria-label={title}
@@ -331,65 +400,58 @@ function Center({ hub, hostLanguage }) {
           }}
         >
           <div className="top">
-            {single ? <img src={items[0].icon} alt="" /> : stars}
-            {single ? (
-              <div className="identity">
-                <strong>{items[0].label}</strong>
-                <div className="row">{badge(items[0])}</div>
-              </div>
-            ) : (
-              <strong>{title}</strong>
+            {!single && (
+              <>
+                <strong>{title}</strong>
+                <span className="total">{count}</span>
+              </>
             )}
-            <label
-              className="translate"
-              title={language + " · " + (choice ? locales[lang] : auto)}
+            <button
+              className="close"
+              type="button"
+              aria-label={close}
+              onClick={hide}
             >
-              {icon(
-                "M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M2 12h20M12 2c-6 5-6 15 0 20 6-5 6-15 0-20",
-              )}
-              <select
-                aria-label={language}
-                value={choice}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  select(v);
-                  try {
-                    localStorage.setItem(choiceKey, v);
-                  } catch {}
-                }}
-              >
-                <option value="">{auto}</option>
-                {Object.entries(locales).map(([k, n]) => (
-                  <option key={k} value={k}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button type="button" aria-label={close} onClick={hide}>
               {icon("M6 6l12 12M18 6 6 18")}
             </button>
           </div>
           <div className="list">
+            {details &&
+              [...groups].map(
+                ([s, names]) =>
+                  names.length > 1 && (
+                    <div className="shared" key={s}>
+                      <strong>{common}</strong>
+                      {names.length < count && (
+                        <small>{names.join(" · ")}</small>
+                      )}
+                      <span>{s}</span>
+                    </div>
+                  ),
+              )}
             {display}
-            {[...duplicate].map((s) => (
-              <div key={s} className="footnote">
-                {s}
-              </div>
-            ))}
-            {finished && <div className="footnote">{restart}</div>}
           </div>
+          {(blocked || finished) && (
+            <div className="notice-status" role="status">
+              {blocked ? l.busy : restart}
+            </div>
+          )}
           <div className="bottom">
             <button
               type="button"
               className="minor"
               aria-expanded={details}
-              onClick={() => expand(!details)}
+              onClick={() => expand(details ? "" : "*")}
             >
               {details ? l.hide : more}
               {icon(details ? "m6 15 6-6 6 6" : "m6 9 6 6 6-6")}
             </button>
-            <button type="button" className="main" onClick={act}>
+            <button
+              type="button"
+              className="main"
+              data-primary={!!pending.length && !progress}
+              onClick={act}
+            >
               {action}
             </button>
           </div>

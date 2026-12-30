@@ -33,6 +33,8 @@ function fixture(t) {
     state: "succeeded",
     outcome: { restartRequired: false },
   };
+  const detail = {},
+    pinResult = { ok: true, activation: { [name]: { state: "live" } } };
   const old = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   Object.defineProperty(globalThis, "localStorage", {
     configurable: true,
@@ -45,6 +47,23 @@ function fixture(t) {
   t.mock.method(globalThis, "fetch", async (path, opt) => {
     calls.push([path, opt.body]);
     assert.equal(opt.mode, "same-origin");
+    if (path === "/dsh-market/updates")
+      return Response.json({
+        updates: {
+          [name]: {
+            kind: x.source,
+            current: x.installedVersion,
+            latest: x.latestVersion,
+            updateAvailable: x.updateAvailable,
+            ...detail,
+          },
+        },
+      });
+    if (path === "/dsh-market/update") {
+      if (pinResult.ok)
+        x.installedVersion = JSON.parse(opt.body).eligibleVersion;
+      return Response.json(pinResult, { status: pinResult.ok ? 200 : 409 });
+    }
     const payload =
       path === base + "capabilities"
         ? c
@@ -55,7 +74,7 @@ function fixture(t) {
             : { package: x };
     return Response.json({ schema: "dsh-market/update-api/v1", ...payload });
   });
-  return { c, x, o, calls, u: createUpdater(name, build) };
+  return { c, x, o, calls, detail, pinResult, u: createUpdater(name, build) };
 }
 test("labels cover every control in each UI language", () => {
   const m = JSON.parse(
@@ -76,18 +95,18 @@ test("daily check, per-release snooze and manual recheck", async (t) => {
   const { u, x, calls } = fixture(t);
   await Promise.all([u.check(), u.check()]);
   await u.check();
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 3);
   u.later();
   const v = createUpdater(name, build);
   await v.check();
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 4);
   assert.ok(v.get().until > Date.now() + 71 * 3600000);
   x.latestVersion = "1.3.0";
   await v.check(true);
   assert.equal(v.get().until, 0);
   v.toggle(false);
   await createUpdater(name, build).check();
-  assert.equal(calls.length, 5);
+  assert.equal(calls.length, 7);
 });
 test("held, non npm, no capability or changed target never post", async (t) => {
   const { u, x, c, calls } = fixture(t);
@@ -219,16 +238,16 @@ test("focus & conversation checks share a 15-minute cache while the app stays op
     notes: [],
   }));
   await Promise.all([a.enter(), a.enter()]);
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 3);
   now += 899000;
   await a.enter();
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 3);
   now += 2000;
   await a.enter();
-  assert.equal(calls.length, 4);
+  assert.equal(calls.length, 6);
   now += 3600001;
   await a.check();
-  assert.equal(calls.length, 6);
+  assert.equal(calls.length, 9);
 });
 test("startup, periodic and foreground checks outlive the report, then dispose", async (t) => {
   const { scheduler } = await import("../src/queue.js");
@@ -337,4 +356,103 @@ test("Restored update keeps its desktop row after renderer reload", async (t) =>
   assert.equal(u.get().phase, "restart");
   assert.equal(u.get().desktop, true);
   assert.equal(u.get().source, "npm");
+});
+
+test("a queued manual update waits for a clear task guard before dispatch", async (t) => {
+  const { calls } = fixture(t);
+  let busy = true;
+  const u = createUpdater(name, build, async () => ({
+    prefs: {},
+    busy,
+    notes: [],
+  }));
+  await u.enter();
+  await u.update();
+  assert.equal(u.get().blocked, true);
+  assert.equal(calls.filter((x) => x[1]).length, 0);
+  busy = false;
+  await u.update();
+  assert.equal(calls.filter((x) => x[1]).length, 1);
+  assert.equal(u.get().blocked, false);
+});
+test("Market pins an eligible intermediate version, verifies installation and accepts live activation", async (t) => {
+  const { u, x, detail, calls } = fixture(t);
+  x.latestVersion = "1.3.0";
+  detail.eligibleVersion = target;
+  detail.heldUpdate = { latest: x.latestVersion };
+  await u.enter();
+  assert.equal(u.get().target, target);
+  await Promise.all([u.update(), u.update()]);
+  assert.deepEqual(
+    calls.filter((c) => c[1]),
+    [["/dsh-market/update", JSON.stringify({ name, eligibleVersion: target })]],
+  );
+  assert.equal(u.get().version, target);
+  assert.equal(u.get().phase, "current");
+});
+test("held release without a candidate, incompatible metadata and changing candidate cannot post", async (t) => {
+  const { u, x, detail, calls } = fixture(t);
+  x.latestVersion = "1.4.0";
+  detail.heldUpdate = { latest: x.latestVersion };
+  for (const candidate of [undefined, "1.2.8", "1.5.0", "dev"]) {
+    detail.eligibleVersion = candidate;
+    await u.check(true);
+    assert.equal(u.get().phase, "held");
+    await u.update();
+  }
+  detail.eligibleVersion = target;
+  await u.check(true);
+  detail.eligibleVersion = "1.3.0";
+  await u.update();
+  assert.equal(u.get().target, "1.3.0");
+  assert.equal(calls.filter((c) => c[1]).length, 0);
+});
+test("release hold on POST is not a failure or a retry", async (t) => {
+  const { x, detail, pinResult, calls } = fixture(t);
+  x.latestVersion = "1.3.0";
+  detail.eligibleVersion = target;
+  Object.assign(pinResult, { ok: false, staleTarget: true });
+  const writes = [];
+  const u = createUpdater(name, build, async ({ patch }) => {
+    if (patch) writes.push(patch);
+    return { prefs: {} };
+  });
+  await u.enter();
+  await u.update();
+  await u.enter();
+  await u.update();
+  assert.equal(u.get().phase, "held");
+  assert.equal(writes.length, 0);
+  assert.equal(calls.filter((c) => c[1]).length, 1);
+});
+test("v1 hold mislabeled busy does not consume a retry", async (t) => {
+  const { u, o } = fixture(t);
+  o.state = "failed";
+  o.failure = {
+    code: "OPERATION_BUSY",
+    message: "The latest release is held.",
+  };
+  await u.check();
+  await u.update();
+  assert.equal(u.get().phase, "held");
+});
+test("a newly registered client confirms live activation", async (t) => {
+  const { registry } = await import("../src/registry.js");
+  const { u } = fixture(t);
+  const hub = registry();
+  const off = hub.add({ name, version: build, market: u });
+  t.after(off);
+  await u.enter();
+  const result = u.update();
+  const timer = setTimeout(() => {
+    const remove = hub.add({
+      name,
+      version: target,
+      market: { subscribe: () => () => {} },
+    });
+    t.after(remove);
+  }, 1000);
+  t.after(() => clearTimeout(timer));
+  await result;
+  assert.equal(u.get().phase, "current");
 });

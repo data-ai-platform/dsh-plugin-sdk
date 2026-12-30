@@ -34,6 +34,34 @@ export function registry(root = globalThis) {
     },
   });
 }
+// Legacy Home renders only the first Map entry. Keep the same hub, Map and
+// registration identities, even when a pre-election SDK created the hub.
+// Bump this only when the shared renderer changes, never for plugin releases.
+const noticeRevision = 2;
+function elect(members) {
+  const rank = (entry) => entry.noticeRevision ?? 0;
+  const ordered = [...members.values()];
+  if (!ordered.some((entry, i) => i && rank(entry) > rank(ordered[i - 1])))
+    return;
+  ordered.sort((a, b) => rank(b) - rank(a));
+  members.clear();
+  for (const entry of ordered) members.set(entry.name, entry);
+}
+export function registerNotice(item, hub = registry()) {
+  // Subscribe before add: v1 publishes both replacements and removals.
+  // Also handles an older bundle replacing the active owner by name.
+  const unsubscribe = hub.subscribe(() => elect(hub.members));
+  try {
+    const leave = hub.add({ ...item, noticeRevision });
+    return () => {
+      unsubscribe();
+      leave();
+    };
+  } catch (error) {
+    unsubscribe();
+    throw error;
+  }
+}
 export function locale(code) {
   const tag = String(code || "")
     .replaceAll("_", "-")
@@ -55,7 +83,12 @@ export function rows(hub, lang, now = Date.now()) {
     const note =
       release(s.notes, version, lang) ?? release(item.history, version, lang);
     if (fresh) {
-      if (s.seen === version || !s.saved || note?.level !== "feature") continue;
+      if (
+        s.seen === version ||
+        !s.saved ||
+        !["important", "feature"].includes(note?.level)
+      )
+        continue;
     } else if (complete) {
       if (s.dismiss === version) continue;
     } else {
@@ -69,7 +102,17 @@ export function rows(hub, lang, now = Date.now()) {
         continue;
     }
     const level = note?.level || "routine";
+    // Only bundled examples may enter the composer. Market notes are plain text.
+    const local = item.history?.find((n) => n.version === version);
+    const example =
+      fresh && local?.level === "important"
+        ? (local.example?.[lang] ?? local.example?.en)
+        : undefined;
     result.push({
+      example:
+        typeof example === "string" && example.trim() && example.length <= 500
+          ? example
+          : undefined,
       ...item,
       version,
       note: note?.text,

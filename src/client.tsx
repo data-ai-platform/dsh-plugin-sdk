@@ -1,7 +1,7 @@
 import { settingsSkin, useTabOrder } from "./settings.js";
 import { visit } from "./queue.js";
 import { chooseNotice, release } from "./notes.js";
-import { registry } from "./registry.js";
+import { registerNotice, locale } from "./registry.js";
 import { Home } from "./home.tsx";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { createUpdater } from "./updates.js";
@@ -11,24 +11,31 @@ export function createPluginUpdates({
   name,
   version,
   history,
-  useDisplay,
+  useDisplay = (meta, _key, supplied) =>
+    supplied ?? { lang: locale(meta.uiLang) },
+  transport = undefined,
   label,
   icon,
 }) {
-  const market = createUpdater(name, version, async (data) => {
-    const r = await fetch("/api/" + name + "/cloud", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "maintenance", ...data }),
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!r.ok) throw Error("settings");
-    return r.json();
-  });
+  const market = createUpdater(
+    name,
+    version,
+    transport ??
+      (async (data) => {
+        const r = await fetch("/api/" + name + "/cloud", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "maintenance", ...data }),
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!r.ok) throw Error("settings");
+        return r.json();
+      }),
+  );
   const item = { name, version, history, market, label, icon };
   function startUpdates() {
     const stop = market.start(),
-      leave = registry().add(item);
+      leave = registerNotice(item);
     return () => {
       leave();
       stop();
@@ -38,18 +45,19 @@ export function createPluginUpdates({
     const slot = "conversation.hero.options";
     ctx.slots.inject(slot, () =>
       ctx.slots.register({ name: slot, id: name + "/updates" }, (props) => {
-        const current = ctx.locale?.getSnapshot?.();
-        const code =
-          typeof current === "string"
-            ? current
-            : (current?.active ??
-              ctx.locale?.getLocale?.() ??
-              props.t?.("language"));
-        return <Home item={item} hostLanguage={code} />;
+        return (
+          <Home
+            item={item}
+            service={ctx.locale}
+            input={props.inputActions}
+            useInput={props.useInput}
+            navigation={ctx.get?.("pluginNavigation")}
+          />
+        );
       }),
     );
   }
-  function useAnalysisView(working = false) {
+  function usePluginView(working = false) {
     useEffect(() => {
       const leave = visit(working);
       void market.enter();
@@ -215,7 +223,7 @@ export function createPluginUpdates({
       local: l.local,
       manual: l.available,
       current: l.current,
-      held: l.held,
+      held: s.waiting ? l.waiting : l.held,
       checking: l.checking,
       available:
         note?.level === "important"
@@ -300,12 +308,12 @@ export function createPluginUpdates({
               kind === "important" ? "light-dark(#955514,#ffca80)" : undefined,
           }}
         >
-          {status}
+          {s.blocked ? l.busy : status}
           {!settings && p === "restart" ? " · v" + s.version : ""}
           {s.target &&
           s.target !== s.version &&
           ["available", "held", "manual"].includes(p)
-            ? (settings ? " · " + l.latest : "") + " v" + s.target
+            ? (settings ? " · v" : " v") + s.target
             : ""}
         </span>
         {!settings && kind === "restart" && (
@@ -445,17 +453,24 @@ export function createPluginUpdates({
     );
   }
   function Preferences({ Account, t }) {
-    useAnalysisView();
-    const display = useDisplay({ uiLang: t.lang }, name + "/settings");
+    usePluginView();
+    const display = useDisplay({ uiLang: t.lang }, name + "/settings", t);
     const root = useTabOrder();
     return (
       <div ref={root} data-sdk-settings={name} lang={display.lang}>
         <style>{settingsSkin}</style>
-        <Account t={display} />
+        {Account && <Account t={display} />}
         <Version t={display} settings />
       </div>
     );
   }
 
-  return { startUpdates, registerHome, useAnalysisView, Version, Preferences };
+  return {
+    startUpdates,
+    registerHome,
+    usePluginView,
+    useAnalysisView: usePluginView,
+    Version,
+    Preferences,
+  };
 }

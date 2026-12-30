@@ -1,3 +1,5 @@
+import { desktopOffer, installEligible, waiting } from "./market.js";
+import { registry } from "./registry.js";
 import { enqueue, idle, subscribeUpdates } from "./queue.js";
 import { release } from "./notes.js";
 const schema = "dsh-market/update-api/v1";
@@ -41,7 +43,11 @@ async function request(path, body) {
         }
       : {}),
   });
-  if (!r.ok) throw Error("market");
+  if (!r.ok) {
+    const detail = await r.json().catch(() => null);
+    if (body && waiting(detail?.failure ?? detail)) return { held: true };
+    throw Error("market");
+  }
   const data = await r.json();
   if (data.schema !== schema) throw Error("schema");
   return data;
@@ -136,14 +142,81 @@ export function createUpdater(name, build, local) {
     opKey = profile + ".operation";
     return c;
   }
-  async function lookup(manual) {
+  async function lookup(manual, desktop) {
     const x = (
       await request(
         "updates?name=" + encodeURIComponent(name) + (manual ? "&force=1" : ""),
       )
     ).package;
     if (!valid(x)) throw Error("unsupported source");
+    if (
+      desktop &&
+      x.source === "npm" &&
+      newer(x.latestVersion, x.installedVersion)
+    )
+      return desktopOffer(x, newer);
     return x;
+  }
+  let activated;
+  function live(version) {
+    return (
+      build === version ||
+      activated === version ||
+      registry().members.get(name)?.version === version
+    );
+  }
+  function hold() {
+    last = Date.now();
+    next = last + 3600000;
+    write(cache, null);
+    set({
+      phase: "held",
+      waiting: true,
+      percent: undefined,
+      blocked: false,
+      background: false,
+    });
+  }
+  async function installed(version, outcome, desktop) {
+    // Registration may follow the install response. Never infer activation
+    // from a newer file on disk or restartRequired:false alone.
+    if (
+      desktop &&
+      !outcome?.restartRequired &&
+      !live(version) &&
+      registry().members.has(name)
+    ) {
+      await new Promise((resolve) => {
+        const done = () => {
+          clearTimeout(timer);
+          off();
+          resolve();
+        };
+        const timer = setTimeout(done, 3500);
+        const off = registry().subscribe(() => {
+          if (live(version)) done();
+        });
+      });
+    }
+    const phase = outcome?.restartRequired
+      ? "restart"
+      : live(version)
+        ? "current"
+        : outcome?.refreshRequired
+          ? "refresh"
+          : outcome?.live
+            ? "current"
+            : desktop
+              ? "restart"
+              : "refresh";
+    if (phase === "current") activated = version;
+    set({
+      phase,
+      version,
+      target: version,
+      percent: undefined,
+      background: false,
+    });
   }
   function show(x, c, time) {
     next =
@@ -159,21 +232,22 @@ export function createUpdater(name, build, local) {
       c.features.update &&
       c.features.progress &&
       c.endpoints.operations === base + "operations";
-    const phase = newer(version, build)
-      ? c.runtime === "desktop"
-        ? "restart"
-        : "refresh"
-      : x.source === "linked"
-        ? target && newer(target, version) && x.updateAvailable
-          ? "manual"
-          : "local"
-        : !target
-          ? "missing"
-          : newer(target, version)
-            ? x.updateAvailable && can
-              ? "available"
-              : "held"
-            : "current";
+    const phase =
+      newer(version, build) && !live(version)
+        ? c.runtime === "desktop"
+          ? "restart"
+          : "refresh"
+        : x.source === "linked"
+          ? target && newer(target, version) && x.updateAvailable
+            ? "manual"
+            : "local"
+          : !target
+            ? "missing"
+            : newer(target, version)
+              ? x.updateAvailable && can
+                ? "available"
+                : "held"
+              : "current";
     const until =
       prefs.later === target ? prefs.until : read(key + ".later." + target);
     after = prefs.retry === target ? prefs.after || 0 : 0;
@@ -197,6 +271,8 @@ export function createUpdater(name, build, local) {
     set({
       version,
       target,
+      blocked: false,
+      waiting: x.waiting === true,
       source: x.source,
       install:
         state.saved === true &&
@@ -218,7 +294,7 @@ export function createUpdater(name, build, local) {
       const o = data.operation ?? data;
       if (o.operationId !== id || o.packageName !== name || o.kind !== "update")
         throw Error("wrong operation");
-      if (["queued", "running"].includes(o.state)) {
+      if (["queued", "running", "verifying"].includes(o.state)) {
         const n = o.progress?.percent;
         set({
           percent: Number.isFinite(n)
@@ -231,6 +307,10 @@ export function createUpdater(name, build, local) {
       write(opKey, null);
       write(cache, null);
       next = 0;
+      if (o.state === "failed" && waiting(o.failure)) {
+        hold();
+        return;
+      }
       if (
         o.state !== "succeeded" ||
         o.beforeVersion !== before ||
@@ -242,23 +322,16 @@ export function createUpdater(name, build, local) {
         });
         return;
       }
-      set({
-        phase:
-          o.outcome?.restartRequired ||
-          (record.desktop && build !== o.installedVersion)
-            ? "restart"
-            : o.outcome?.refreshRequired || build !== o.installedVersion
-              ? "refresh"
-              : "current",
-        version: o.installedVersion,
-        target: o.installedVersion,
-      });
+      await installed(o.installedVersion, o.outcome, record.desktop);
       return;
     }
     throw Error("pending");
   }
   async function check(manual = false, foreground = false) {
     if (local) await init();
+    if (state.phase === "restart" && live(state.version))
+      set({ phase: "current" });
+    if (!manual && state.phase === "held" && Date.now() < next) return;
     const gap = foreground ? 900000 : 3600000;
     const interval = local ? gap : day;
     if (
@@ -285,6 +358,7 @@ export function createUpdater(name, build, local) {
       ) {
         pending = record;
         set({
+          blocked: false,
           phase: "updating",
           desktop: c.runtime === "desktop",
           source: "npm",
@@ -307,7 +381,7 @@ export function createUpdater(name, build, local) {
         show(saved.value, c, saved.at);
         return;
       }
-      const value = await lookup(manual);
+      const value = await lookup(manual, c.runtime === "desktop");
       last = now;
       write(cache, {
         at: now,
@@ -319,6 +393,7 @@ export function createUpdater(name, build, local) {
       next = last + 900000;
       set({
         phase: pending ? "unknown" : "missing",
+        blocked: false,
       });
     } finally {
       active = false;
@@ -330,6 +405,7 @@ export function createUpdater(name, build, local) {
     const before = state.version,
       target = state.target;
     set({
+      blocked: false,
       phase: "updating",
       percent: undefined,
       background,
@@ -337,7 +413,7 @@ export function createUpdater(name, build, local) {
     let sent = false;
     try {
       const c = await discover(),
-        x = await lookup(true);
+        x = await lookup(true, c.runtime === "desktop");
       write(cache, {
         at: Date.now(),
         value: x,
@@ -357,6 +433,11 @@ export function createUpdater(name, build, local) {
         show(x, c, Date.now());
         return;
       }
+      // Recheck at dispatch, after queueing and after the Market lookup.
+      if (!background && local && (await local({})).busy) {
+        set({ phase: "available", blocked: true });
+        return;
+      }
       if (background && !(await ready())) {
         set({
           phase: "available",
@@ -366,9 +447,33 @@ export function createUpdater(name, build, local) {
       }
       if (disposed) return;
       sent = true;
+      if (x.pin && x.pin === target) {
+        const result = await installEligible(name, target);
+        write(cache, null);
+        next = 0;
+        if (result.held) {
+          hold();
+          return;
+        }
+        if (result.failed) {
+          set({ phase: "failed" });
+          return;
+        }
+        const actual = await lookup(true, false);
+        if (actual.installedVersion !== target || actual.source !== "npm") {
+          set({ phase: "unknown" });
+          return;
+        }
+        await installed(target, result, true);
+        return;
+      }
       const r = await request("updates", {
         packageName: name,
       });
+      if (r.held) {
+        hold();
+        return;
+      }
       const id = r.operation?.operationId ?? r.operationId;
       if (typeof id !== "string" || !id) throw Error("missing id");
       pending = {
@@ -399,7 +504,7 @@ export function createUpdater(name, build, local) {
           await save({
             retry: target,
           });
-        } else if (state.phase === "restart" || state.phase === "refresh")
+        } else if (["current", "restart", "refresh"].includes(state.phase))
           await save({
             retry: target,
             clear: true,

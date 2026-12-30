@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   registry,
+  registerNotice,
   locale,
   rows,
   installSelected,
@@ -89,4 +90,85 @@ test("Each UI language has localized home actions", () => {
   }
   assert.equal(locale("zh_TW"), "zh-Hant");
   assert.equal(locale("unknown"), "en");
+});
+test("highlight only important local examples and never trust remote prompts", () => {
+  const h = registry({}),
+    v = item("video", {
+      phase: "local",
+      version: "1",
+      saved: true,
+      notes: [
+        {
+          version: "1",
+          level: "important",
+          text: { en: "new" },
+          example: { en: "remote" },
+        },
+      ],
+    });
+  h.add(v);
+  assert.equal(rows(h, "en")[0].example, undefined);
+  v.history = [
+    {
+      version: "1",
+      level: "important",
+      text: { en: "local" },
+      example: { en: "bundled" },
+    },
+  ];
+  h.add(v);
+  assert.equal(rows(h, "en")[0].example, "bundled");
+  assert.equal(rows(h, "en")[0].note, "new");
+});
+test("home actions in all supported languages", () => {
+  const copy = JSON.parse(
+    readFileSync(new URL("../src/notice.json", import.meta.url)),
+  );
+  for (const lang of Object.keys(locales))
+    assert.equal(copy[lang].filter(Boolean).length, 3);
+});
+test("one upgraded plugin takes over a legacy hub in every startup order", async () => {
+  const other = await import("../src/registry.js?independent");
+  for (let index = 0; index < 4; index++) {
+    const hub = registry({});
+    const original = hub.members;
+    const members = ["video", "crypto", "stock", "llm"].map((name) =>
+      item(name),
+    );
+    const leaves = members.map((m, i) =>
+      i === index ? other.registerNotice(m, hub) : hub.add(m),
+    );
+    assert.equal(hub.members, original);
+    assert.equal(original.values().next().value.market, members[index].market);
+    assert.equal(rows(hub, "en").length, 4);
+    leaves[index]();
+    assert.deepEqual(
+      [...original.keys()],
+      members.filter((_, i) => i !== index).map((m) => m.name),
+    );
+    leaves.forEach((f) => f());
+    assert.equal(original.size, 0);
+  }
+});
+test("live replacements preserve peer order, prefer future UI and ignore stale cleanup", () => {
+  const hub = registry({}),
+    owner = () => hub.members.values().next().value?.name;
+  const stale = hub.add(item("video"));
+  const old = hub.add(item("crypto"));
+  const a = registerNotice(item("crypto"), hub);
+  const b = registerNotice(item("stock"), hub);
+  old();
+  assert.equal(owner(), "crypto");
+  const future = hub.add({ ...item("llm"), noticeRevision: 3 });
+  assert.equal(owner(), "llm");
+  future();
+  assert.equal(owner(), "crypto");
+  const downgrade = hub.add(item("crypto"));
+  a();
+  assert.equal(owner(), "stock");
+  b();
+  assert.equal(owner(), "crypto");
+  downgrade();
+  stale();
+  assert.equal(hub.members.size, 0);
 });
